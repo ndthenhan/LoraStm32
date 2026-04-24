@@ -1,0 +1,6 @@
+20260423_1958: Backed up folders for LoraStm32
+20260423_1958: Restored folders deleted by CubeMX
+20260423_2023: Backed up folders for LoraStm32
+20260423_2023: Restored folders deleted by CubeMX
+20260423_2030: Backed up folders for LoraStm32
+20260423_2030: Restored folders deleted by CubeMX
