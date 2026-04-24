@@ -18,7 +18,6 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "stm32f4xx_hal_def.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -52,10 +51,7 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-char rx_buf[64];      // Larger buffer for responses
-volatile uint16_t rx_index = 0;
-volatile uint8_t msg_ready = 0;
-uint8_t single_byte;  // Byte-by-byte capture
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -103,25 +99,52 @@ int main(void)
   /* USER CODE BEGIN 2 */
 
   ITM_Init();
-  
   HAL_Delay(1000); // Give RN2483 time to breathe
-HAL_UART_Receive_IT(&huart2, &single_byte, 1); // Start the background listener
+// Add this to your main() to see the actual clock frequency
+
+HAL_Delay(2000); // Wait 2s for module to stabilize
+
+
+// 1. Manually trigger a "Break" condition (pull TX low for > 1ms)
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_5, GPIO_PIN_RESET);
+HAL_Delay(2); // > 938us is required at 57600 baud
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_5, GPIO_PIN_SET);
+HAL_Delay(10); // Stability pause
+
+// 1. Force Auto-Baud Sync
+uint8_t sync = 0x55; 
+HAL_UART_Transmit(&huart2, &sync, 1, 100);
+HAL_Delay(100);
+
+// 2. Clear any errors triggered by the sync
+__HAL_UART_CLEAR_OREFLAG(&huart2);
+
+// 3. Send Command with BOTH \r and \n
+char *cmd = "sys get ver\r\n";
+HAL_UART_Transmit(&huart2, (uint8_t*)cmd, strlen(cmd), 1000);
+
+// 4. Receive with extra long timeout
+char lora_rx[64] = {0};
+HAL_StatusTypeDef res = HAL_UART_Receive(&huart2, (uint8_t*)lora_rx, 20, 3000);
+
+if (res == HAL_OK) {
+    printITMport(0, "RN2483 Response: %s\n", lora_rx);
+} else {
+    printITMport(0, "Still 0 bytes. Status: %d, Error: %ld\n", res, huart2.ErrorCode);
+}
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1) {
     // int counter = 0;
-    HAL_GPIO_WritePin(GPIOB, LD1_Pin | LD3_Pin | LD2_Pin, GPIO_PIN_SET);
+    /* HAL_GPIO_WritePin(GPIOB, LD1_Pin | LD3_Pin | LD2_Pin, GPIO_PIN_SET);
     HAL_Delay(100);
     HAL_GPIO_WritePin(GPIOB, LD1_Pin | LD3_Pin | LD2_Pin, GPIO_PIN_RESET);
     HAL_Delay(100);
-
-    if (msg_ready) {
-    printITMport(0, "Full Response: %s\n", rx_buf);
-    msg_ready = 0;
-}
-    /* In your while(1) loop */
+ */   
+  /* In your while(1) loop */
 
     //
     // printfUARTport(&huart3, "Hello World! UART print: %d\r\n", counter);
@@ -178,19 +201,6 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
-    if (huart->Instance == USART2) {
-        if (single_byte != '\n' && rx_index < 63) {
-            rx_buf[rx_index++] = single_byte;
-        } else {
-            rx_buf[rx_index] = '\0'; // End of response
-            msg_ready = 1;
-            rx_index = 0;
-        }
-        // CRITICAL: You must re-enable the interrupt for the next byte
-        HAL_UART_Receive_IT(&huart2, &single_byte, 1);
-    }
-}
 
 /* USER CODE END 4 */
 

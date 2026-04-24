@@ -26,3 +26,5 @@
 20260424_1725: Restored folders deleted by CubeMX
 20260424_1814: Backed up folders for LoraStm32
 20260424_1814: Restored folders deleted by CubeMX
+20260424_2015: Backed up folders for LoraStm32
+20260424_2015: Restored folders deleted by CubeMX
