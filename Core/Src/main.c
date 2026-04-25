@@ -102,35 +102,47 @@ int main(void)
   HAL_Delay(1000); // Give RN2483 time to breathe
 // Add this to your main() to see the actual clock frequency
 
-HAL_Delay(2000); // Wait 2s for module to stabilize
-
-
-// 1. Manually trigger a "Break" condition (pull TX low for > 1ms)
-HAL_GPIO_WritePin(GPIOD, GPIO_PIN_5, GPIO_PIN_RESET);
-HAL_Delay(2); // > 938us is required at 57600 baud
-HAL_GPIO_WritePin(GPIOD, GPIO_PIN_5, GPIO_PIN_SET);
-HAL_Delay(10); // Stability pause
-
-// 1. Force Auto-Baud Sync
-uint8_t sync = 0x55; 
-HAL_UART_Transmit(&huart2, &sync, 1, 100);
-HAL_Delay(100);
-
-// 2. Clear any errors triggered by the sync
+HAL_Delay(500); // Wait for power to be 100% stable
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_RESET); // Pull Reset LOW
+HAL_Delay(100);                                       // Wait 100ms
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_SET);   // Pull Reset HIGH
+HAL_Delay(500);   
+// 1. CLEAR THE HARDWARE ERROR FLAGS (MANDATORY)
+// If the wires touched during plug-in, the UART is currently "locked"
 __HAL_UART_CLEAR_OREFLAG(&huart2);
+__HAL_UART_CLEAR_NEFLAG(&huart2);
+__HAL_UART_CLEAR_FEFLAG(&huart2);
 
-// 3. Send Command with BOTH \r and \n
-char *cmd = "sys get ver\r\n";
-HAL_UART_Transmit(&huart2, (uint8_t*)cmd, strlen(cmd), 1000);
+HAL_Delay(500); // Wait for power to be 100% stable
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_RESET); // Pull Reset LOW
+HAL_Delay(100);                                       // Wait 100ms
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_SET);   // Pull Reset HIGH
+HAL_Delay(500);   
 
-// 4. Receive with extra long timeout
-char lora_rx[64] = {0};
-HAL_StatusTypeDef res = HAL_UART_Receive(&huart2, (uint8_t*)lora_rx, 20, 3000);
+// 2. FLUSH THE RECEIVE REGISTER
+// This removes any "ghost" bytes that arrived before your code started
+uint8_t dummy_read;
+while (__HAL_UART_GET_FLAG(&huart2, UART_FLAG_RXNE)) {
+    dummy_read = (uint8_t)(USART2->DR & 0x00FF);
+}
+UNUSED(dummy_read);
+HAL_Delay(500); // Wait for power to be 100% stable
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_RESET); // Pull Reset LOW
+HAL_Delay(100);                                       // Wait 100ms
+HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_SET);   // Pull Reset HIGH
+HAL_Delay(500);   
+// 3. SEND THE RESET COMMAND (Matches your Teensy code)
+char *reset_cmd = "mac reset 868\r\n";
+HAL_UART_Transmit(&huart2, (uint8_t*)reset_cmd, strlen(reset_cmd), 1000);
 
-if (res == HAL_OK) {
-    printITMport(0, "RN2483 Response: %s\n", lora_rx);
+// 4. WAIT FOR "ok" or "RN2483..."
+char lora_rx[32] = {0};
+HAL_StatusTypeDef status = HAL_UART_Receive(&huart2, (uint8_t*)lora_rx, 20, 2000);
+
+if (status == HAL_OK) {
+    printITMport(0, "LoRa Reset Response: %s\n", lora_rx);
 } else {
-    printITMport(0, "Still 0 bytes. Status: %d, Error: %ld\n", res, huart2.ErrorCode);
+    printITMport(0, "Still Status: %d, Error: %ld\n", status, huart2.ErrorCode);
 }
 
   /* USER CODE END 2 */
