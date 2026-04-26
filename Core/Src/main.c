@@ -20,16 +20,16 @@
 #include "main.h"
 #include "gpio.h"
 
-
+#include "printUART.h"
 #include "stm32f4xx_hal.h"
 #include "usart.h"
-
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "itm.h"
-#include <string.h>
 #include "printITM.h"
+#include <string.h>
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -50,8 +50,11 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-char rx_buf[64];                // Buffer for RN2483 response
-volatile uint8_t data_rxed = 0; // Flag for main loop
+char rx_byte;
+char rx_buffer[64];
+uint8_t rx_index = 0;
+volatile uint8_t command_finished = 0;
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -97,53 +100,46 @@ int main(void) {
   MX_USART2_UART_Init();
   MX_USART3_UART_Init();
   /* USER CODE BEGIN 2 */
-  
+
   ITM_Init();
   HAL_Delay(1000);
-  int counter1 = 0;
-printITMport(0, "Hello World!1111: %d\r\n", counter1);
-  
-  printITMport(0, "request sent: ");
+  // 1. Initialize GPIO PG12 as Output in CubeMX first!
+  // 2. Perform a hardware reset
+  HAL_GPIO_WritePin(GPIOG, GPIO_PIN_12, GPIO_PIN_RESET); // Pull Reset LOW
+  HAL_Delay(100);                                        // Wait 100ms
+  HAL_GPIO_WritePin(GPIOG, GPIO_PIN_12, GPIO_PIN_SET);   // Pull Reset HIGH
+  HAL_Delay(500);                                        // Wait for module boot
 
-  printITMport(0, "request sent1:\r\n");
-  HAL_Delay(100);
-  printITMport(0, "request sent2:\r\n");
-  HAL_Delay(100);
-  //HAL_GPIO_WritePin(GPIOB, LD1_Pin | LD2_Pin | LD3_Pin, GPIO_PIN_SET);
-printITMport(0, "testing ITM");
-  // Start listening before sending
-HAL_UARTEx_ReceiveToIdle_IT(&huart2, (uint8_t*)rx_buf, 64);
+  HAL_UART_Receive_IT(&huart2, (uint8_t *)&rx_byte, 1); // Start listening
 
-// Send command to RN2483 (must end with \r\n)
-char *cmd = "sys get ver\r\n";
-HAL_UART_Transmit(&huart2, (uint8_t*)cmd, strlen(cmd), 1000);
-printITMport(0, "request sent:");
-HAL_Delay(1000);
-printITMport(0, cmd);
-int counter = 0;
-printITMport(0, "Hello World!: %d\r\n", counter);
-HAL_Delay(1000);
-printITMport(0, "Lora response : %s\r\n", rx_buf);
+  // Send Reset exactly like Teensy
+  char *cmd = "mac reset 868\r\n";
+  HAL_UART_Transmit(&huart2, (uint8_t *)cmd, strlen(cmd), 1000);
+
+  // printfUARTport(&huart2, cmd);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1) {
-//int counter = 0;
+    // int counter = 0;
+    if (command_finished) {
+      printITMport(0, "RN2483 says: %s\n", rx_buffer);
+
+      // Clear buffer for next command
+      memset(rx_buffer, 0, sizeof(rx_buffer));
+      rx_index = 0;
+      command_finished = 0;
+    }
     HAL_GPIO_WritePin(GPIOB, LD1_Pin | LD3_Pin | LD2_Pin, GPIO_PIN_SET);
     HAL_Delay(100);
     HAL_GPIO_WritePin(GPIOB, LD1_Pin | LD3_Pin | LD2_Pin, GPIO_PIN_RESET);
     HAL_Delay(100);
+
     /* In your while(1) loop */
-if (data_rxed) {
-    // Print a header and then the actual buffer content
-    printITMport(0, "RN2483 Response: %s\r\n", rx_buf);
-    
-    data_rxed = 0; // Reset flag for the next response
-}
 
     //
-    //printfUARTport(&huart3, "Hello World! UART print: %d\r\n", counter);
+    // printfUARTport(&huart3, "Hello World! UART print: %d\r\n", counter);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -194,25 +190,20 @@ void SystemClock_Config(void) {
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
-    if (huart->Instance == USART2) {
-        // Clear errors by restarting the reception
-        HAL_UARTEx_ReceiveToIdle_IT(&huart2, (uint8_t*)rx_buf, 64);
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+  if (huart->Instance == USART2) {
+    if (rx_byte != '\n' && rx_index < 63) {
+      rx_buffer[rx_index++] = rx_byte;
+    } else {
+      rx_buffer[rx_index] = '\0';
+      command_finished = 1;
+      rx_index = 0;
     }
+    // CRITICAL: Restart the interrupt for the next byte
+    HAL_UART_Receive_IT(&huart2, (uint8_t *)&rx_byte, 1);
+  }
 }
 
-
-void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
-{
-    if (huart->Instance == USART2)
-    {
-        rx_buf[Size] = '\0'; // Null-terminate the string
-        data_rxed = 1;       // Notify main loop
-        
-        // Restart the idle interrupt for the next response
-        HAL_UARTEx_ReceiveToIdle_IT(&huart2, (uint8_t*)rx_buf, 64);
-    }
-}
 /* USER CODE END 4 */
 
 /**
