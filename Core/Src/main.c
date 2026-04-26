@@ -20,6 +20,7 @@
 #include "main.h"
 #include "usart.h"
 #include "gpio.h"
+#include "LoraSend.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -122,9 +123,27 @@ if(command_finished) {
     command_finished = 0;
     memset(rx_buffer, 0, sizeof(rx_buffer));
 }
-  // Send Reset exactly like Teensy
-  char *cmd = "mac reset 868\r\n";
-  HAL_UART_Transmit(&huart2, (uint8_t *)cmd, strlen(cmd), 1000);
+ char *cmd = "mac reset 868\r\n"; 
+//LoRa_SendCommand("mac reset 868\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
+LoRa_SendCommand(cmd, rx_buffer, 
+  sizeof(rx_buffer), &command_finished);
+HAL_Delay(500);
+
+/*  --- Porting your Teensy Code --- */
+/*LoRa_SendCommand("mac reset 868\r\n");
+HAL_Delay(500);
+
+LoRa_SendCommand("mac set appeui 1122334455667788\r\n");
+LoRa_SendCommand("mac set deveui 0004A30B001B93FD\r\n");
+LoRa_SendCommand("mac set appkey 11111111111111111111111111111111\r\n");
+
+printITMport(0, "Joining LoRaWAN Network...\n");
+LoRa_SendCommand("mac join otaa\r\n"); */
+
+
+// Send Reset exactly like Teensy
+  
+  //HAL_UART_Transmit(&huart2, (uint8_t *)cmd, strlen(cmd), 1000);
 
   // printfUARTport(&huart2, cmd);
   /* USER CODE END 2 */
