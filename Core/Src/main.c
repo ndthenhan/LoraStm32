@@ -108,6 +108,7 @@ HAL_Delay(200);
 __HAL_UART_CLEAR_OREFLAG(&huart2);
 HAL_UART_Receive_IT(&huart2, (uint8_t *)&rx_byte, 1);
 command_finished = 0;
+//HAL_Delay(2000);
 
 /* 3. Release Reset */
 HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_SET);
@@ -133,7 +134,10 @@ if(command_finished) {
   while (1) {
     // int counter = 0;
     if (command_finished) {
-      printITMport(0, "RN2483 says: %s\n", rx_buffer);
+      char command[64];
+      strcpy(command, cmd);
+      command[strlen(command)-2] = '\0'; // Remove \r\n for cleaner output
+      printITMport(0, "RN2483 response to \"%s\" is: %s\n", command, rx_buffer);
 
       // Clear buffer for next command
       memset(rx_buffer, 0, sizeof(rx_buffer));
