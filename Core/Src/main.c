@@ -26,6 +26,7 @@
 /* USER CODE BEGIN Includes */
 #include "itm.h"
 #include "printITM.h"
+#include <stdint.h>
 #include <string.h>
 
 /* USER CODE END Includes */
@@ -51,6 +52,7 @@
 char rx_byte;
 char rx_buffer[64];
 uint8_t rx_index = 0;
+//uint16_t rx_size = 0;
 volatile uint8_t command_finished = 0;
 
 /* USER CODE END PV */
@@ -106,8 +108,10 @@ HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_RESET);
 HAL_Delay(200); 
 
 /* 2. Start "listening" while it's still OFF */
-__HAL_UART_CLEAR_OREFLAG(&huart2);
-HAL_UART_Receive_IT(&huart2, (uint8_t *)&rx_byte, 1);
+//__HAL_UART_CLEAR_OREFLAG(&huart2);
+// Start listening before sending
+HAL_UARTEx_ReceiveToIdle_IT(&huart2, (uint8_t*)rx_buffer, 64);
+//HAL_UART_Receive_IT(&huart2, (uint8_t *)&rx_byte, 1);
 command_finished = 0;
 //HAL_Delay(2000);
 
@@ -225,7 +229,7 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+/* void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
   if (huart->Instance == USART2) {
     if (rx_byte != '\n' && rx_index < 63) {
       rx_buffer[rx_index++] = rx_byte;
@@ -237,6 +241,19 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
     // CRITICAL: Restart the interrupt for the next byte
     HAL_UART_Receive_IT(&huart2, (uint8_t *)&rx_byte, 1);
   }
+} */
+
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
+{
+    if (huart->Instance == USART2)
+    {
+        rx_buffer[Size] = '\0'; // Null-terminate the string
+        //rx_size = Size;
+        command_finished = 1;       // Notify main loop
+        
+        // Restart the idle interrupt for the next response
+        HAL_UARTEx_ReceiveToIdle_IT(&huart2, (uint8_t*)rx_buffer, 64);
+    }
 }
 
 /* USER CODE END 4 */
