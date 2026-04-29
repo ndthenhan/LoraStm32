@@ -113,7 +113,7 @@ HAL_Delay(200);
 HAL_UARTEx_ReceiveToIdle_IT(&huart2, (uint8_t*)rx_buffer, 64);
 //HAL_UART_Receive_IT(&huart2, (uint8_t *)&rx_byte, 1);
 command_finished = 0;
-//HAL_Delay(2000);
+HAL_Delay(2000);
 
 /* 3. Release Reset */
 HAL_GPIO_WritePin(GPIOD, GPIO_PIN_7, GPIO_PIN_SET);
@@ -131,7 +131,7 @@ if(command_finished) {
 //LoRa_SendCommand("mac reset 868\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 LoRa_SendCommand(cmd, rx_buffer, 
   sizeof(rx_buffer), &command_finished);
-HAL_Delay(500);
+//HAL_Delay(500);
 
 /*  --- Porting your Teensy Code --- */
 /*LoRa_SendCommand("mac reset 868\r\n");
