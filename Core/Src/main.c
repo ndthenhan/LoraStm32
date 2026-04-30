@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "stm32f4xx_hal.h"
 #include "usart.h"
 #include "gpio.h"
 
@@ -124,7 +125,7 @@ if(command_finished) {
     memset(rx_buffer, 0, sizeof(rx_buffer));
 }
  char *cmd = "mac reset 868\r\n"; 
-//LoRa_SendCommand("mac reset 868\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
+LoRa_SendCommand("mac reset 868\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 LoRa_SendCommand(cmd, rx_buffer, 
   sizeof(rx_buffer), &command_finished);
 HAL_Delay(500);
@@ -132,14 +133,18 @@ HAL_Delay(500);
 /*  --- Porting your Teensy Code --- */
 LoRa_SendCommand("mac reset 868\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 HAL_Delay(500);
- LoRa_SendCommand("mac set dr 0\r\n", rx_buffer, sizeof(rx_buffer), &command_finished); // DR0 = SF12 (Longest range)
- LoRa_SendCommand("mac set rx2 3 869525000\r\n", rx_buffer, sizeof(rx_buffer), &command_finished); // Default for TTN EU868
+LoRa_SendCommand("mac set dr 0\r\n", rx_buffer, sizeof(rx_buffer), &command_finished); // DR0 = SF12 (Longest range)
+LoRa_SendCommand("mac set rx2 3 869525000\r\n", rx_buffer, sizeof(rx_buffer), &command_finished); // Default for TTN EU868
 
 
 LoRa_SendCommand("mac set appeui 0004A30B00E8F477\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 LoRa_SendCommand("mac set deveui 70B3D57ED00771C8\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 LoRa_SendCommand("mac set appkey E48B7583875513010BBBA3EA943502EE\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
+LoRa_SendCommand("mac save\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 //E48B7583875513010BBBA3EA943502EE
+HAL_Delay(20000); // Wait 20s before joining to ensure all settings are saved and stable
+
+
 printITMport(0, "Joining LoRaWAN Network...\n");
 LoRa_SendCommand("mac join otaa\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 /* after Lora joint */
@@ -149,7 +154,7 @@ memset(rx_buffer, 0, sizeof(rx_buffer));
 
 printITMport(0, "Waiting 10s for Network Verdict...\n");
 uint32_t t2 = HAL_GetTick();
-while(!command_finished && (HAL_GetTick() - t2 < 10000)) {
+while(!command_finished && (HAL_GetTick() - t2 < 20000)) {
     // Just waiting for the interrupt to catch "accepted"
 }
 
@@ -158,7 +163,7 @@ if(command_finished) {
 } else {
     printITMport(0, "Mcu missed the string, but we are joined!\n");
 }
-
+HAL_Delay(20000);
 // This sends "Hello World!" in Hex
 LoRa_SendCommand("mac tx uncnf 1 48656c6c6f20576f726c6421\r\n", rx_buffer, sizeof(rx_buffer), &command_finished);
 HAL_Delay(10000); // Send every 10 seconds for testing
